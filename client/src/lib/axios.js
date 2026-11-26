@@ -7,10 +7,10 @@ let sessionRestorePromise = null;
 let onSessionExpired = null;
 let refreshPromise = null;
 
-const NO_REFRESH_PATHS = ["/login", "/logout", "/register", "/token-refresh"];
+const NO_AUTH_PATHS = ["/login", "/logout", "/register", "/token-refresh"];
 
-function shouldSkipRefresh(url = "") {
-  return NO_REFRESH_PATHS.includes(url.split("?")[0]);
+function shouldAddAuth(url = "") {
+  return !NO_AUTH_PATHS.includes(url.split("?")[0]);
 }
 
 function setSessionExpiredHandler(handler) {
@@ -71,11 +71,11 @@ function restoreSession() {
 api.interceptors.request.use(async (config) => {
   const path = config.url ? config.url.split("?")[0] : "";
 
-  if (!shouldSkipRefresh(path)) {
+  if (shouldAddAuth(path)) {
     await restoreSession();
   }
 
-  if (inMemoryToken && !shouldSkipRefresh(path)) {
+  if (inMemoryToken && shouldAddAuth(path)) {
     config.headers.Authorization = `Bearer ${inMemoryToken}`;
   }
 
@@ -124,7 +124,7 @@ api.interceptors.response.use(
       error.response?.status !== 401 ||
       !originalRequest ||
       originalRequest._retry ||
-      shouldSkipRefresh(originalRequest.url)
+      !shouldAddAuth(originalRequest.url)
     ) {
       return Promise.reject(error);
     }
