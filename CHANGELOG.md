@@ -33,11 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Post Management & CRUD Operations**:
   - Create posts with a rich text markdown editor powered by TipTap and `@editorcn/editor`.
-  - Multi-stage post creation and edit flows (Title, Content, and Preview) with real-time character and word count statistics.
+  - Multi-stage post creation and edit flows (Title, Content, and Preview)
+    with real-time character and word count statistics.
   - Automatic URL slug generation with collision resistance using nanoid dictionaries.
-  - Public post view page with sanitized Markdown rendering, GitHub Flavored Markdown (GFM), and syntax-highlighted code blocks (`lowlight`).
+  - Public post view page with sanitized Markdown rendering, GitHub Flavored
+    Markdown (GFM), and syntax-highlighted code blocks (`lowlight`).
   - Post edit page with author ownership verification and form hydration.
-  - Post management page (`/post/:slug/manage`) featuring tabbed navigation (Overview, Analytics, Reports, Settings).
+  - Post management page (`/post/:slug/manage`) featuring tabbed navigation
+    (Overview, Analytics, Reports, Settings).
   - Safe post deletion with a confirmation prompt within a shadcn alert dialog.
 - **Feed & Pagination**:
   - Home feed featuring cursor-based pagination and sentinel intersection prefetching.
@@ -45,26 +48,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Authentication & Security**:
   - User registration and login utilizing Passport.js local and JWT strategies.
   - Secure password hashing using bcrypt.
-  - Short-lived JWT access tokens stored in memory and refresh tokens stored in httpOnly, secure cookies.
-  - Refresh token rotation with token family tracking, revocation on token reuse, and grace expiration windows.
+  - Short-lived JWT access tokens stored in memory and refresh tokens stored
+    in httpOnly, secure cookies.
+  - Refresh token rotation with token family tracking, revocation on token
+    reuse, and grace expiration windows.
   - Multi-tab authentication state synchronization via the `BroadcastChannel` API.
   - CSRF mitigation enforcing the custom `X-Requested-With` header on API requests.
-  - Route guards: `ProtectedRoute` for authenticated views and `RestrictAuth` for guest-only pages.
-  - Post ownership middleware (`postOwnershipGuard`) restricting edits and deletions to author.
+  - Route guards: `ProtectedRoute` for authenticated views and `RestrictAuth`
+    for guest-only pages.
+  - Post ownership middleware (`postOwnershipGuard`) restricting edits and
+    deletions to author.
 - **User Interface & Design System**:
-  - Modern interface styled with Tailwind CSS v4 and shadcn/ui components (base-nova with Zinc palette).
+  - Modern interface styled with Tailwind CSS v4 and shadcn/ui components
+    (base-nova with Zinc palette).
   - Space Grotesk variable typography.
   - Top loading progress bar (`TopLoader`) using NProgress for route transitions.
-  - Toast notification system with Sonner for actionable feedback (login, logout, flash messages).
+  - Toast notification system with Sonner for actionable feedback (login, logout,
+    flash messages).
   - Responsive header with user avatars (Dicebear) and profile dropdown menu.
   - Automatic scroll restoration on page navigation (`ScrollToTop`).
 - **Error Handling & UX Polish**:
-  - Custom `ErrorPage` providing contextual feedback for 404 (Not Found), 5xx server errors, and network disconnects with retry actions.
-  - Route loaders configured to throw responses (`Response.json`) so server failures properly bubble to router error boundaries.
+  - Custom `ErrorPage` providing contextual feedback for 404 (Not Found), 5xx
+    server errors, and network disconnects with retry actions.
+  - Route loaders configured to throw responses (`Response.json`) so server
+    failures properly bubble to router error boundaries.
   - Offline server detection interceptor within Axios.
   - Dedicated `/api/health-check` endpoint for server status monitoring.
 - **PWA & Branding**:
-  - Web App Manifest (`site.webmanifest`) configured with theme color tokens and icons.
+  - Web App Manifest (`site.webmanifest`) configured with theme color tokens and
+    icons.
   - Complete favicon set and accessible application logo with descriptive alt text.
 
 ---
@@ -73,7 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Monorepo workspace scaffolding for client (Vite + React) and server (Express + Prisma).
+- Monorepo workspace scaffolding for client (Vite + React) and server (Express +
+  Prisma).
 - PostgreSQL database setup with Prisma ORM (`User` and `RefreshToken` models).
 - Base Tailwind CSS and shadcn/ui initialization.
 - Tooling setup: ESLint, Prettier, Husky, and lint-staged.
