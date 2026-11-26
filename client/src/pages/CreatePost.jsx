@@ -260,7 +260,7 @@ export default function CreatePost() {
             Cancel
           </ButtonLink>
         </header>
-        <main className="flex flex-col flex-1 px-4 gap-4 max-w-5xl mx-auto w-full">
+        <main className="flex flex-col flex-1 px-4 gap-4 max-w-3xl mx-auto w-full">
           <header>
             {finalFormStage === FORM_STAGES.TITLE && (
               <div className="flex items-center">
@@ -327,7 +327,7 @@ export default function CreatePost() {
             action="/new"
             noValidate
             onSubmit={handleFormSubmit}
-            className="flex-1 flex flex-col py-4 gap-3 max-w-3xl w-full mx-auto"
+            className="flex-1 flex flex-col py-4 gap-3"
             ref={postFormRef}
           >
             {errors.general && (

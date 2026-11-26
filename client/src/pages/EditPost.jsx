@@ -279,7 +279,7 @@ export default function EditPost() {
           </ButtonLink>
         </header>
 
-        <main className="flex flex-col flex-1 px-4 gap-4 max-w-5xl mx-auto w-full">
+        <main className="flex flex-col flex-1 px-4 gap-4 max-w-3xl mx-auto w-full">
           <header>
             {finalFormStage === FORM_STAGES.TITLE && (
               <div className="flex items-center">
