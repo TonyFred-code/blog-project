@@ -1,25 +1,16 @@
 import { Button } from "@/components/ui/button";
+import useMounted from "@/hooks/useMounted";
 import { cn } from "@/lib/utils";
 import { Monitor, MoonIcon, SunIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTheme } from "next-themes";
-import { useId, useSyncExternalStore } from "react";
+import { useId } from "react";
 
 const OPTIONS = [
   { value: "light", label: "Light", icon: SunIcon },
   { value: "dark", label: "Dark", icon: MoonIcon },
   { value: "system", label: "System", icon: Monitor },
 ];
-
-const subscribe = () => () => {};
-
-function useMounted() {
-  return useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false
-  );
-}
 
 function useSprings() {
   const reduceMotion = useReducedMotion();
