@@ -247,10 +247,10 @@ export default function CreatePost() {
             >
               <img
                 src="/weblog-logo-themed.svg"
-                alt="Blog App logo"
+                alt="Weblog logo"
                 className="size-9 transition-transform group-hover:scale-105"
               />
-              <span className="font-medium hidden md:inline">BLOG APP</span>
+              <span className="font-medium hidden md:inline">WEBLOG</span>
             </ButtonLink>
           </div>
           <h1 className="font-semibold leading-tight text-lg mx-auto">

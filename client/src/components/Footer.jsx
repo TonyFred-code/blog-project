@@ -1,4 +1,5 @@
 import ThemeToggle from "@/components/ThemeToggle";
+import { SITE_TITLE } from "@/constants/generalConstants";
 import { Link } from "react-router-dom";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -11,7 +12,7 @@ export default function Footer() {
           to="/"
           className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
-          Blog App &copy; {CURRENT_YEAR}
+          {SITE_TITLE} &copy; {CURRENT_YEAR}
         </Link>
 
         <ThemeToggle />

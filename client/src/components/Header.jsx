@@ -16,10 +16,10 @@ export default function Header() {
         >
           <img
             src="/weblog-logo-themed.svg"
-            alt="Blog App logo"
+            alt="Weblog logo"
             className="size-9 transition-transform group-hover:scale-105"
           />
-          <span className="hidden md:inline font-medium">BLOG APP</span>
+          <span className="hidden md:inline font-medium">WEBLOG</span>
         </ButtonLink>
       </div>
       {isLoading ? (

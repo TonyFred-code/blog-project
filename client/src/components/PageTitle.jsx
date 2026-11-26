@@ -1,4 +1,4 @@
-const SITE_TITLE = "Weblog";
+import { SITE_TITLE } from "@/constants/generalConstants";
 
 export default function PageTitle({ title }) {
   const fullTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;

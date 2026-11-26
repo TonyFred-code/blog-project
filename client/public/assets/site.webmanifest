@@ -1,6 +1,6 @@
 {
-  "name": "Blog App",
-  "short_name": "Blog App",
+  "name": "Weblog",
+  "short_name": "Weblog",
   "icons": [
     {
       "src": "/assets/android-chrome-192x192.png",
