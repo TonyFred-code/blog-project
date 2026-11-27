@@ -15,22 +15,13 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import useAuth from "@/hooks/useAuth";
 import { Loader, AlertCircle, EyeOff, Eye } from "lucide-react";
-import { useEffect, useState } from "react";
-import {
-  Form,
-  Link,
-  useActionData,
-  useNavigate,
-  useNavigation,
-} from "react-router-dom";
+import { useState } from "react";
+import { Form, Link, useActionData, useNavigation } from "react-router-dom";
 
 export default function Register() {
-  const navigate = useNavigate();
   const navigation = useNavigation();
   const actionData = useActionData();
-  const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [inputModified, setInputModified] = useState({
@@ -78,15 +69,6 @@ export default function Register() {
     confirmPassword: touched.password ? [] : serverErrors.confirmPassword,
     general: anyTouched ? null : serverErrors.general,
   };
-
-  useEffect(() => {
-    if (!actionData) return;
-
-    if (actionData.token && actionData.user) {
-      login(actionData.user, actionData.token);
-      navigate("/");
-    }
-  }, [actionData, navigate, login]);
 
   function handleInputChange(fieldName) {
     setInputModified((prev) => {

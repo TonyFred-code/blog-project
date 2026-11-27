@@ -1,8 +1,7 @@
 import api, {
   clearAuthSession,
   restoreSession,
-  setAuthSession,
-  setSessionExpiredHandler,
+  setAuthChangeHandler,
 } from "@/lib/axios.js";
 import { useCallback, useEffect, useState } from "react";
 import AuthContext from "./AuthContext";
@@ -13,8 +12,10 @@ function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    setSessionExpiredHandler(() => setUser(null));
-    return () => setSessionExpiredHandler(null);
+    setAuthChangeHandler((nextUser) => setUser(nextUser));
+    return () => {
+      setAuthChangeHandler(null);
+    };
   }, []);
 
   useEffect(() => {
@@ -53,31 +54,22 @@ function AuthProvider({ children }) {
     return () => channel.close();
   }, []);
 
-  const login = useCallback((user, token) => {
-    setAuthSession(user, token);
-    setUser(user);
-    const channel = new BroadcastChannel("auth_channel");
-
-    channel.postMessage({ type: "AUTH", user });
-    toast.success("Login successful! Welcome back!");
-  }, []);
-
   const logout = useCallback(async () => {
     try {
       await api.post("/logout");
       const channel = new BroadcastChannel("auth_channel");
 
       channel.postMessage({ type: "AUTH", user: null });
+      channel.close();
       toast.success("User logged out. Come back soon.");
     } catch (error) {
       console.error("Error logging out:", error);
     } finally {
-      setUser(null);
       clearAuthSession();
     }
   }, []);
 
-  const value = { user, isAuthenticated: !!user, isLoading, login, logout };
+  const value = { user, isAuthenticated: !!user, isLoading, logout };
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }

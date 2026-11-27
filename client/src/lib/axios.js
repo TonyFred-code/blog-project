@@ -4,7 +4,7 @@ let inMemoryToken = null;
 let sessionUser = null;
 let isSessionRestored = false;
 let sessionRestorePromise = null;
-let onSessionExpired = null;
+let onAuthChange = null;
 let refreshPromise = null;
 
 const NO_AUTH_PATHS = ["/login", "/logout", "/register", "/token-refresh"];
@@ -13,14 +13,15 @@ function shouldAddAuth(url = "") {
   return !NO_AUTH_PATHS.includes(url.split("?")[0]);
 }
 
-function setSessionExpiredHandler(handler) {
-  onSessionExpired = handler;
+function setAuthChangeHandler(handler) {
+  onAuthChange = handler;
 }
 
 function setAuthSession(user, token) {
   sessionUser = user;
   inMemoryToken = token;
   isSessionRestored = true;
+  onAuthChange?.(user);
 }
 
 function clearAuthSession() {
@@ -139,7 +140,7 @@ api.interceptors.response.use(
     } catch (refreshError) {
       if (refreshError.response?.status === 401) {
         clearAuthSession();
-        onSessionExpired?.();
+        onAuthChange?.(null);
       }
 
       return Promise.reject(refreshError);
@@ -150,7 +151,7 @@ api.interceptors.response.use(
 export default api;
 export {
   refreshAccessToken,
-  setSessionExpiredHandler,
+  setAuthChangeHandler,
   setAuthSession,
   clearAuthSession,
   restoreSession,

@@ -15,7 +15,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import useAuth from "@/hooks/useAuth";
 import { Loader, AlertCircle, EyeOff, Eye } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -34,7 +33,6 @@ export default function Login() {
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirectTo");
   const actionData = useActionData();
-  const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [inputModified, setInputModified] = useState({
     email: false,
@@ -88,14 +86,6 @@ export default function Login() {
       };
     });
   }
-
-  useEffect(() => {
-    if (!actionData) return;
-
-    if (actionData.token && actionData.user) {
-      login(actionData.user, actionData.token);
-    }
-  }, [actionData, login]);
 
   useEffect(() => {
     if (redirectTo && location.state?.fromProtected) {
