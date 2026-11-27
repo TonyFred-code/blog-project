@@ -66,7 +66,10 @@ export default function Register() {
   const errors = {
     email: touched.email ? [] : serverErrors.email,
     password: touched.password ? [] : serverErrors.password,
-    confirmPassword: touched.password ? [] : serverErrors.confirmPassword,
+    confirmPassword:
+      touched.confirmPassword || touched.password
+        ? []
+        : serverErrors.confirmPassword,
     general: anyTouched ? null : serverErrors.general,
   };
 
