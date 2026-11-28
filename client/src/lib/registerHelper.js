@@ -3,6 +3,7 @@ import api, { setAuthSession } from "./axios";
 import { normalizeApiError } from "./errorHelper.js";
 import { getSafeRedirect } from "./authHelper";
 import { redirect } from "react-router-dom";
+import { AuthChannel } from "./authChannel";
 
 async function handleRegister(
   { email, password, confirmPassword },
@@ -31,11 +32,7 @@ async function handleRegister(
 
     setAuthSession(user, token);
 
-    const channel = new BroadcastChannel("auth_channel");
-
-    channel.postMessage({ type: "AUTH", user });
-    channel.close();
-
+    AuthChannel.broadcastUser(user);
     toast.success("Registration successful");
 
     return redirect(redirectTo);

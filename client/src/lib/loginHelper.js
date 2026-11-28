@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import api, { setAuthSession } from "./axios";
 import { normalizeApiError } from "./errorHelper.js";
 import { getSafeRedirect } from "./authHelper";
+import { AuthChannel } from "./authChannel";
 
 async function handleLogin({ email, password }, redirectTo) {
   try {
@@ -15,9 +16,7 @@ async function handleLogin({ email, password }, redirectTo) {
 
     setAuthSession(user, token);
 
-    const channel = new BroadcastChannel("auth_channel");
-    channel.postMessage({ type: "AUTH", user });
-    channel.close();
+    AuthChannel.broadcastUser(user);
 
     toast.success("Login successful! Welcome back!");
     return redirect(redirectTo);
