@@ -241,7 +241,10 @@ export default function ManagePost() {
                         Make changes to your post
                       </p>
                     </div>
-                    <ButtonLink to={`/post/${post.slug}/edit`}>
+                    <ButtonLink
+                      to={`/post/${post.slug}/edit`}
+                      state={{ from: location.pathname }}
+                    >
                       Edit Post
                     </ButtonLink>
                   </section>

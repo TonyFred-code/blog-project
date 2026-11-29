@@ -36,6 +36,7 @@ export default function Header() {
             to="/new"
             variant="outline"
             className="hover:bg-primary hover:text-primary-foreground dark:hover:bg-primary dark:hover:text-primary-foreground"
+            state={{ from: location.pathname }}
           >
             Create post
           </ButtonLink>

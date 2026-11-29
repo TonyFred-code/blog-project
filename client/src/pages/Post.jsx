@@ -51,7 +51,11 @@ export default function Post() {
 
           {isAuthor && (
             <ButtonGroup className="flex gap-2 justify-end">
-              <ButtonLink variant="secondary" to={`/post/${post.slug}/edit`}>
+              <ButtonLink
+                variant="secondary"
+                to={`/post/${post.slug}/edit`}
+                state={{ from: location.pathname }}
+              >
                 Edit
               </ButtonLink>
               <ButtonLink variant="secondary" to={`/post/${post.slug}/manage`}>

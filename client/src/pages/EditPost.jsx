@@ -4,6 +4,8 @@ import {
   useLoaderData,
   useActionData,
   useNavigation,
+  useNavigate,
+  useLocation,
 } from "react-router-dom";
 import { getPlainTextLength, getWordCount } from "@/lib/textUtils";
 import { Button } from "@/components/ui/button";
@@ -55,6 +57,8 @@ export default function EditPost() {
   };
   const actionData = useActionData();
   const navigation = useNavigation();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [targetStatus, setTargetStatus] = useState(post.status);
   const [title, setTitle] = useState(FIELD_INITIAL_VALUES.TITLE);
@@ -252,6 +256,12 @@ export default function EditPost() {
     postFormRef.current.requestSubmit();
   }
 
+  function handleEditCancel() {
+    const from = location.state?.from;
+
+    navigate(from ? from : `/post/${post.slug}`);
+  }
+
   return (
     <>
       <PageTitle title="Edit post" />
@@ -274,9 +284,9 @@ export default function EditPost() {
           <h1 className="font-semibold leading-tight text-lg mx-auto">
             Edit post
           </h1>
-          <ButtonLink to={`/post/${post.slug}`} variant="secondary">
+          <Button onClick={handleEditCancel} variant="secondary">
             Cancel
-          </ButtonLink>
+          </Button>
         </header>
 
         <main className="flex flex-col flex-1 px-4 gap-4 max-w-3xl mx-auto w-full">

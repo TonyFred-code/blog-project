@@ -1,6 +1,12 @@
 import { AlertCircle } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
-import { Form, useActionData, useNavigation } from "react-router-dom";
+import {
+  Form,
+  useActionData,
+  useLocation,
+  useNavigate,
+  useNavigation,
+} from "react-router-dom";
 import ButtonLink from "@/components/LinkButton";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -42,6 +48,8 @@ const FIELD_DEFAULT_VALUES = {
 export default function CreatePost() {
   const actionData = useActionData();
   const navigation = useNavigation();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [createType, setCreateType] = useState(POST_STATUS.PUBLISHED);
   const [value, setValue] = useState(FIELD_DEFAULT_VALUES.CONTENT);
@@ -234,6 +242,12 @@ export default function CreatePost() {
     postFormRef.current.requestSubmit();
   }
 
+  function handleCancelCreate() {
+    const from = location.state?.from;
+
+    navigate(from ? from : "/");
+  }
+
   return (
     <>
       <PageTitle title="Create post" />
@@ -256,9 +270,9 @@ export default function CreatePost() {
           <h1 className="font-semibold leading-tight text-lg mx-auto">
             Create a new post
           </h1>
-          <ButtonLink to="/" variant="secondary">
+          <Button onClick={handleCancelCreate} variant="secondary">
             Cancel
-          </ButtonLink>
+          </Button>
         </header>
         <main className="flex flex-col flex-1 px-4 gap-4 max-w-3xl mx-auto w-full">
           <header>
