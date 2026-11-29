@@ -115,14 +115,7 @@ async function createPost(
   }
 }
 
-async function updatePost(
-  content,
-  authorId,
-  title,
-  subtitle,
-  slug,
-  status = PostStatus.PUBLISHED
-) {
+async function updatePost(content, authorId, title, subtitle, slug, status) {
   try {
     const updatedPost = await prisma.post.update({
       where: { slug, authorId },
@@ -151,22 +144,67 @@ async function updatePost(
   }
 }
 
-async function getPostBySlug(slug, authorId) {
-  const post = await prisma.post.findUnique({
-    where: {
-      slug,
-    },
-  });
+async function getOwnPostBySlug(slug, authorId) {
+  try {
+    const post = await prisma.post.findUnique({ where: { slug } });
 
-  if (
-    !post ||
-    (post.status !== PostStatus.PUBLISHED &&
-      (!authorId || post.authorId !== authorId))
-  ) {
-    throw new AppError("Post not found", 404, POST_ERROR_CODES.POST_NOT_FOUND);
+    if (!post) {
+      throw new AppError(
+        "Post not found",
+        404,
+        POST_ERROR_CODES.POST_NOT_FOUND
+      );
+    }
+
+    if (post.authorId !== authorId) {
+      throw new AppError("Unauthorized", 403, POST_ERROR_CODES.UNAUTHORIZED);
+    }
+
+    return post;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error("[DB]: getOwnPostBySlug error", error);
+    throw new AppError(
+      "Failed to retrieve post",
+      500,
+      POST_ERROR_CODES.POST_RETRIEVAL_FAILED
+    );
   }
+}
 
-  return post;
+async function getPostForView(slug, authorId) {
+  try {
+    const post = await prisma.post.findUnique({ where: { slug } });
+
+    if (!post) {
+      throw new AppError(
+        "Post not found",
+        404,
+        POST_ERROR_CODES.POST_NOT_FOUND
+      );
+    }
+
+    // Published posts are visible to everyone
+    if (post.status === PostStatus.PUBLISHED) {
+      return post;
+    }
+
+    // Draft/Unpublished: only the author may view them
+    if (authorId && post.authorId === authorId) {
+      return post;
+    }
+
+    // Don't reveal existence of non-public posts to non-authors
+    throw new AppError("Post not found", 404, POST_ERROR_CODES.POST_NOT_FOUND);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error("[DB]: getPostForView error", error);
+    throw new AppError(
+      "Failed to retrieve post",
+      500,
+      POST_ERROR_CODES.POST_RETRIEVAL_FAILED
+    );
+  }
 }
 
 async function deletePost(slug, authorId) {
@@ -196,9 +234,10 @@ async function deletePost(slug, authorId) {
 
 export {
   createPost,
-  getPostBySlug,
   getPosts,
   updatePost,
   deletePost,
   updatePostStatus,
+  getOwnPostBySlug,
+  getPostForView,
 };

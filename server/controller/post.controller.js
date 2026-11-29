@@ -4,11 +4,11 @@ import {
 } from "../constants/errorCodes.js";
 import {
   createPost as createPostDB,
-  getPostBySlug as getPostBySlugDB,
   getPosts as getPostsDB,
   updatePost as updatePostDB,
   deletePost as deletePostDB,
   updatePostStatus as updatePostStatusDB,
+  getPostForView,
 } from "../db/post.js";
 import { PostStatus, Prisma } from "../generated/prisma/index.js";
 import { AppError } from "../lib/errorUtils.js";
@@ -49,7 +49,18 @@ async function updatePostStatus(req, res) {
       },
     });
   } catch (error) {
-    console.error();
+    console.error("[POST]: updatePostStatus error", error);
+
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === PRISMA_ERROR_CODES.RECORD_NOT_FOUND
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "Post not found.",
+        errors: [],
+      });
+    }
 
     return res.status(500).json({
       success: false,
@@ -156,21 +167,28 @@ async function updatePost(req, res) {
     let message,
       statusCode = 500;
 
-    if (
-      error instanceof AppError ||
-      error instanceof Prisma.PrismaClientKnownRequestError
-    ) {
-      statusCode = error.statusCode || 500;
+    if (error instanceof Prisma.PrismaClientValidationError) {
+      message = "Invalid post update status. Please try again.";
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      console.error("[PRISMA]: Failed to update post:", error);
+
+      if (error.code === PRISMA_ERROR_CODES.RECORD_NOT_FOUND) {
+        message = "Post not found. Please try again";
+      } else {
+        message = "Something went wrong. Please try again.";
+      }
+    }
+
+    if (error instanceof AppError) {
+      statusCode = error.statusCode;
       if (error.errorCode === POST_ERROR_CODES.POST_UPDATE_FAILED) {
         message = "Failed to update post. Please try again.";
-      } else if (
-        error.errorCode === POST_ERROR_CODES.POST_NOT_FOUND ||
-        error.code === PRISMA_ERROR_CODES.RECORD_NOT_FOUND
-      ) {
-        statusCode = 404;
+      } else if (error.errorCode === POST_ERROR_CODES.POST_NOT_FOUND) {
         message = "Post not found. Please try again later.";
-      } else if (error.errorCode === POST_ERROR_CODES.UNAUTHORIZED) {
-        message = "You are not authorized to update this post.";
+      } else {
+        message = "Something went wrong. Please try again.";
       }
     }
 
@@ -214,6 +232,34 @@ async function createPost(req, res) {
       data: post,
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientValidationError) {
+      return res.status(400).json({
+        success: false,
+        errors: [
+          {
+            field: "general",
+            message: "Invalid post creation status received.",
+          },
+        ],
+        message: "Failed to create post due to invalid post status",
+      });
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === PRISMA_ERROR_CODES.UNIQUE_CONSTRAINT_VIOLATION) {
+        return res.status(409).json({
+          success: false,
+          errors: [
+            {
+              field: "general",
+              message:
+                "A post with this title already exists. Please use a different title.",
+            },
+          ],
+        });
+      }
+    }
+
     if (error instanceof AppError) {
       let errors = [];
       if (error.errorCode === POST_ERROR_CODES.POST_CREATION_FAILED) {
@@ -264,17 +310,14 @@ async function viewPost(req, res) {
   const authorId = req?.user?.id;
 
   try {
-    const post = await getPostBySlugDB(slug, authorId);
-    return res.status(200).json({
-      data: post,
-    });
+    const post = await getPostForView(slug, authorId);
+    return res.status(200).json({ success: true, data: post });
   } catch (error) {
     if (error instanceof AppError) {
-      let errMsg = "Something went wrong. Please try again later.";
-
-      if (error.errorCode === POST_ERROR_CODES.POST_NOT_FOUND) {
-        errMsg = "Post not found. Please try again.";
-      }
+      const errMsg =
+        error.errorCode === POST_ERROR_CODES.POST_NOT_FOUND
+          ? "Post not found. Please try again."
+          : "Something went wrong. Please try again later.";
 
       return res.status(error.statusCode).json({
         success: false,
