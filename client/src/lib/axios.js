@@ -1,19 +1,37 @@
 import axios from "axios";
 
 let inMemoryToken = null;
-let onSessionExpired = null;
+let sessionUser = null;
+let isSessionInitialized = false;
+let sessionRestorePromise = null;
+let onAuthChange = null;
 let refreshPromise = null;
 
-function setAccessToken(token) {
+const NO_AUTH_PATHS = ["/login", "/logout", "/register", "/token-refresh"];
+
+function hasSession() {
+  return sessionUser !== null;
+}
+
+function shouldAddAuth(url = "") {
+  return !NO_AUTH_PATHS.includes(url.split("?")[0]);
+}
+
+function setAuthChangeHandler(handler) {
+  onAuthChange = handler;
+}
+
+function setAuthSession(user, token) {
+  sessionUser = user;
   inMemoryToken = token;
+  isSessionInitialized = true;
+  onAuthChange?.(user);
 }
 
-function getAccessToken() {
-  return inMemoryToken;
-}
-
-function setSessionExpiredHandler(handler) {
-  onSessionExpired = handler;
+function clearAuthSession() {
+  sessionUser = null;
+  inMemoryToken = null;
+  onAuthChange?.(null);
 }
 
 const api = axios.create({
@@ -25,35 +43,68 @@ const api = axios.create({
   },
 });
 
+function restoreSession() {
+  if (isSessionInitialized) {
+    return Promise.resolve({ user: sessionUser, token: inMemoryToken });
+  }
+
+  if (sessionRestorePromise) return sessionRestorePromise;
+
+  sessionRestorePromise = api
+    .post("/token-refresh")
+    .then((response) => {
+      inMemoryToken = response.data.token;
+      sessionUser = response.data.user;
+
+      return { user: sessionUser, token: inMemoryToken };
+    })
+    .catch(() => {
+      inMemoryToken = null;
+      sessionUser = null;
+
+      return { user: null, token: null };
+    })
+    .finally(() => {
+      sessionRestorePromise = null;
+      isSessionInitialized = true;
+    });
+
+  return sessionRestorePromise;
+}
+
 // Inject Access Token into all outgoing requests
-api.interceptors.request.use((config) => {
-  if (inMemoryToken) {
-    config.headers.Authorization = `Bearer ${inMemoryToken}`;
+api.interceptors.request.use(async (config) => {
+  const path = config.url ? config.url.split("?")[0] : "";
+
+  if (shouldAddAuth(path)) {
+    if (!isSessionInitialized) {
+      await restoreSession();
+    }
+
+    if (inMemoryToken) {
+      config.headers.Authorization = `Bearer ${inMemoryToken}`;
+    }
   }
 
   return config;
 });
 
 function refreshAccessToken() {
-  if (!refreshPromise) {
-    refreshPromise = api
-      .post("/token-refresh")
-      .then((response) => {
-        setAccessToken(response.data.token);
-        return response.data;
-      })
-      .finally(() => {
-        refreshPromise = null;
-      });
-  }
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = api
+    .post("/token-refresh")
+    .then((response) => {
+      inMemoryToken = response.data.token;
+      sessionUser = response.data.user;
+
+      return response.data;
+    })
+    .finally(() => {
+      refreshPromise = null;
+    });
 
   return refreshPromise;
-}
-
-const NO_REFRESH_PATHS = ["/login", "/logout", "/register", "/token-refresh"];
-
-function shouldSkipRefresh(url = "") {
-  return NO_REFRESH_PATHS.includes(url.split("?")[0]);
 }
 
 // Response interceptor to automatically refresh the token
@@ -80,7 +131,8 @@ api.interceptors.response.use(
       error.response?.status !== 401 ||
       !originalRequest ||
       originalRequest._retry ||
-      shouldSkipRefresh(originalRequest.url)
+      !shouldAddAuth(originalRequest.url) ||
+      !hasSession()
     ) {
       return Promise.reject(error);
     }
@@ -94,8 +146,7 @@ api.interceptors.response.use(
       return api(originalRequest);
     } catch (refreshError) {
       if (refreshError.response?.status === 401) {
-        setAccessToken(null);
-        onSessionExpired?.();
+        clearAuthSession();
       }
 
       return Promise.reject(refreshError);
@@ -105,8 +156,8 @@ api.interceptors.response.use(
 
 export default api;
 export {
-  setAccessToken,
-  getAccessToken,
-  refreshAccessToken,
-  setSessionExpiredHandler,
+  setAuthChangeHandler,
+  setAuthSession,
+  clearAuthSession,
+  restoreSession,
 };

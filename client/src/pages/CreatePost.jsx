@@ -1,6 +1,12 @@
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
-import { Form, useActionData, useNavigation } from "react-router-dom";
+import {
+  Form,
+  useActionData,
+  useLocation,
+  useNavigate,
+  useNavigation,
+} from "react-router-dom";
 import ButtonLink from "@/components/LinkButton";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -11,6 +17,7 @@ import {
   MAX_POST_CHARS_COUNT,
   MAX_SUBTITLE_CHARS_COUNT,
   MAX_TITLE_CHARS_COUNT,
+  POST_STATUS,
 } from "@/constants/postConstants";
 import { getPlainTextLength, getWordCount } from "@/lib/textUtils";
 import PostView from "@/components/PostView";
@@ -19,6 +26,10 @@ import {
   validateSubtitle,
   validateTitle,
 } from "@/lib/postHelper";
+import { Spinner } from "@/components/ui/spinner";
+import useUnsavedChangesWarning from "@/hooks/useUnsavedChangesWarning";
+import UnsavedChangesDialog from "@/components/UnsavedChangesDialog";
+import PageTitle from "@/components/PageTitle";
 
 const Editor = lazy(() => import("@/components/Editor"));
 
@@ -28,16 +39,26 @@ const FORM_STAGES = {
   PREVIEW: "preview",
 };
 
+const FIELD_DEFAULT_VALUES = {
+  TITLE: "",
+  CONTENT: "",
+  SUBTITLE: "",
+};
+
 export default function CreatePost() {
   const actionData = useActionData();
   const navigation = useNavigation();
-  const [value, setValue] = useState("");
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [createType, setCreateType] = useState(POST_STATUS.PUBLISHED);
+  const [value, setValue] = useState(FIELD_DEFAULT_VALUES.CONTENT);
   const [stats, setStats] = useState(() => ({
-    words: getWordCount(""),
-    characters: getPlainTextLength(""),
+    words: getWordCount(FIELD_DEFAULT_VALUES.CONTENT),
+    characters: getPlainTextLength(FIELD_DEFAULT_VALUES.CONTENT),
   }));
-  const [title, setTitle] = useState("");
-  const [subtitle, setSubtitle] = useState("");
+  const [title, setTitle] = useState(FIELD_DEFAULT_VALUES.TITLE);
+  const [subtitle, setSubtitle] = useState(FIELD_DEFAULT_VALUES.SUBTITLE);
   const [formFieldModified, setFormFieldModified] = useState({
     title: false,
     subtitle: false,
@@ -53,8 +74,22 @@ export default function CreatePost() {
     subtitle: [],
     content: [],
   });
+
+  const postFormRef = useRef(null);
+  const statusInputRef = useRef(null);
   const subtitleRef = useRef(null);
   const addContentBtnRef = useRef(null);
+
+  const titleDirty =
+    formFieldModified.title && title !== FIELD_DEFAULT_VALUES.TITLE;
+  const subtitleDirty =
+    formFieldModified.subtitle && subtitle !== FIELD_DEFAULT_VALUES.SUBTITLE;
+  const contentDirty =
+    formFieldModified.content && value !== FIELD_DEFAULT_VALUES.CONTENT;
+
+  const blocker = useUnsavedChangesWarning(
+    titleDirty || subtitleDirty || contentDirty
+  );
 
   const isBusy = navigation.state !== "idle";
 
@@ -71,25 +106,29 @@ export default function CreatePost() {
     }
 
     const fieldErrors = Array.isArray(actionData.error) ? actionData.error : [];
+    const inputNames = ["title", "subtitle", "content"];
+    const otherErrors = fieldErrors.filter(
+      (e) => !inputNames.includes(e.field)
+    );
 
     return {
       title: fieldErrors.filter((e) => e.field === "title"),
       subtitle: fieldErrors.filter((e) => e.field === "subtitle"),
       content: fieldErrors.filter((e) => e.field === "content"),
-      general: fieldErrors.length === 0 ? actionData.message : null,
+      general:
+        otherErrors.length > 0
+          ? otherErrors.map((e) => e.message).join(". ")
+          : actionData.message || null,
     };
   })();
 
   const calcFormStage = (() => {
-    if (
-      serverErrors.title.length > 0 ||
-      serverErrors.subtitle.length > 0 ||
-      serverErrors.general
-    )
+    if (serverErrors.title.length > 0 || serverErrors.subtitle.length > 0)
       return FORM_STAGES.TITLE;
 
     if (serverErrors.content.length > 0) return FORM_STAGES.CONTENT;
 
+    if (serverErrors.general) return FORM_STAGES.PREVIEW;
     return null;
   })();
 
@@ -197,9 +236,21 @@ export default function CreatePost() {
     }
   }
 
+  function createAsDraft() {
+    statusInputRef.current.value = POST_STATUS.DRAFT;
+    setCreateType(POST_STATUS.DRAFT);
+    postFormRef.current.requestSubmit();
+  }
+
+  function handleCancelCreate() {
+    const from = location.state?.from;
+
+    navigate(from ? from : "/");
+  }
+
   return (
     <>
-      <title>Create post</title>
+      <PageTitle title="Create post" />
       <div className="flex flex-col gap-8 flex-1">
         <header className="shadow-xl py-3 px-4 border-b flex items-center">
           <div>
@@ -209,21 +260,21 @@ export default function CreatePost() {
               className="flex items-center gap-2 group text-foreground"
             >
               <img
-                src="/weblog-logo.svg"
-                alt="Blog App logo"
+                src="/weblog-logo-themed.svg"
+                alt="Weblog logo"
                 className="size-9 transition-transform group-hover:scale-105"
               />
-              <span className="font-medium hidden md:inline">BLOG APP</span>
+              <span className="font-medium hidden md:inline">WEBLOG</span>
             </ButtonLink>
           </div>
           <h1 className="font-semibold leading-tight text-lg mx-auto">
             Create a new post
           </h1>
-          <ButtonLink to="/" variant="secondary">
+          <Button onClick={handleCancelCreate} variant="secondary">
             Cancel
-          </ButtonLink>
+          </Button>
         </header>
-        <main className="flex flex-col flex-1 px-4 gap-4 max-w-5xl mx-auto w-full">
+        <main className="flex flex-col flex-1 px-4 gap-4 max-w-3xl mx-auto w-full">
           <header>
             {finalFormStage === FORM_STAGES.TITLE && (
               <div className="flex items-center">
@@ -247,24 +298,40 @@ export default function CreatePost() {
               </div>
             )}
             {finalFormStage === FORM_STAGES.PREVIEW && (
-              <div className="flex items-center justify-between">
+              <div className="flex sm:items-center justify-between flex-col sm:flex-row gap-3">
                 <Button onClick={() => changeFormStage(FORM_STAGES.CONTENT)}>
                   Edit content
                 </Button>
-                <Button
-                  type="submit"
-                  form="post-form"
-                  disabled={isBusy || isOverLimit}
-                >
-                  {isBusy ? (
-                    <>
-                      <Loader2 className="animate-spin" />
-                      Publishing...
-                    </>
-                  ) : (
-                    "Publish"
-                  )}
-                </Button>
+                <div className="flex sm:items-center gap-2 *:flex-1 sm:*:flex-none">
+                  <Button
+                    onClick={createAsDraft}
+                    disabled={isBusy}
+                    variant="secondary"
+                  >
+                    {isBusy && createType === POST_STATUS.DRAFT ? (
+                      <>
+                        <Spinner />
+                        Saving...
+                      </>
+                    ) : (
+                      "Save as draft"
+                    )}
+                  </Button>
+                  <Button
+                    type="submit"
+                    form="post-form"
+                    disabled={isBusy || isOverLimit}
+                  >
+                    {isBusy && createType === POST_STATUS.PUBLISHED ? (
+                      <>
+                        <Spinner />
+                        Publishing...
+                      </>
+                    ) : (
+                      "Publish"
+                    )}
+                  </Button>
+                </div>
               </div>
             )}
           </header>
@@ -275,6 +342,7 @@ export default function CreatePost() {
             noValidate
             onSubmit={handleFormSubmit}
             className="flex-1 flex flex-col py-4 gap-3"
+            ref={postFormRef}
           >
             {errors.general && (
               <div className="flex items-center gap-2 rounded-lg bg-destructive/15 p-3 text-sm font-medium text-destructive border border-destructive/20">
@@ -421,11 +489,18 @@ export default function CreatePost() {
                 <input type="hidden" name="content" value={value} />
                 <input type="hidden" name="title" value={title} />
                 <input type="hidden" name="subtitle" value={subtitle} />
+                <input
+                  type="hidden"
+                  name="status"
+                  ref={statusInputRef}
+                  value={POST_STATUS.PUBLISHED}
+                />
               </>
             )}
           </Form>
         </main>
       </div>
+      <UnsavedChangesDialog blocker={blocker} />
     </>
   );
 }

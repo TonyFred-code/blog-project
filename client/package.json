@@ -1,7 +1,7 @@
 {
   "name": "blog-client",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -34,6 +34,7 @@
     "date-fns": "^4.4.0",
     "lowlight": "^3.3.0",
     "lucide-react": "^0.577.0",
+    "motion": "^14.14.0",
     "next-themes": "^0.4.6",
     "nprogress": "^0.2.0",
     "react": "^19.2.8",

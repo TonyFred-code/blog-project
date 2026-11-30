@@ -8,9 +8,15 @@ export default function ButtonLink({
   size = "default",
   className,
   children,
+  ...props
 }) {
+  console.log(props);
   return (
-    <Link to={to} className={cn(buttonVariants({ variant, size }), className)}>
+    <Link
+      {...props}
+      to={to}
+      className={cn(buttonVariants({ variant, size }), className)}
+    >
       {children}
     </Link>
   );

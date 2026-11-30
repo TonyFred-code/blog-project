@@ -2,20 +2,52 @@ import {
   POST_ERROR_CODES,
   PRISMA_ERROR_CODES,
 } from "../constants/errorCodes.js";
-import { Prisma } from "../generated/prisma/index.js";
+import { PostStatus, Prisma } from "../generated/prisma/index.js";
 import { AppError } from "../lib/errorUtils.js";
 import prisma from "./prisma.js";
+
+async function updatePostStatus(slug, authorId, nextStatus) {
+  try {
+    const post = await prisma.post.update({
+      where: {
+        slug,
+        authorId,
+      },
+      data: {
+        status: nextStatus,
+      },
+      select: {
+        status: true,
+      },
+    });
+
+    return post;
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError ||
+      error instanceof Prisma.PrismaClientValidationError
+    )
+      throw error;
+
+    console.error(error);
+    throw new AppError(
+      "Failed to transition post status",
+      500,
+      POST_ERROR_CODES.POST_STATUS_TRANSITION_FAILED
+    );
+  }
+}
 
 async function getPosts(limit, cursor) {
   try {
     const posts = await prisma.post.findMany({
       where: {
-        published: true,
+        status: PostStatus.PUBLISHED,
       },
       take: limit + 1,
       skip: cursor ? 1 : 0,
       cursor: cursor ? { slug: cursor } : undefined,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: {
         id: true,
         title: true,
@@ -44,7 +76,14 @@ async function getPosts(limit, cursor) {
   }
 }
 
-async function createPost(content, authorId, title, subtitle, slug) {
+async function createPost(
+  content,
+  authorId,
+  title,
+  subtitle,
+  slug,
+  status = PostStatus.PUBLISHED
+) {
   try {
     const post = await prisma.post.create({
       data: {
@@ -53,12 +92,18 @@ async function createPost(content, authorId, title, subtitle, slug) {
         title,
         subtitle,
         slug,
-        published: true,
+        status,
       },
     });
 
     return post;
   } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError ||
+      error instanceof Prisma.PrismaClientValidationError
+    )
+      throw error;
+
     console.error(error);
     const err = new AppError(
       "Failed to create post",
@@ -70,7 +115,7 @@ async function createPost(content, authorId, title, subtitle, slug) {
   }
 }
 
-async function updatePost(content, authorId, title, subtitle, slug) {
+async function updatePost(content, authorId, title, subtitle, slug, status) {
   try {
     const updatedPost = await prisma.post.update({
       where: { slug, authorId },
@@ -78,12 +123,17 @@ async function updatePost(content, authorId, title, subtitle, slug) {
         content,
         title,
         subtitle,
+        status,
       },
     });
 
     return updatedPost;
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) throw error;
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError ||
+      error instanceof Prisma.PrismaClientValidationError
+    )
+      throw error;
 
     console.error(error);
     throw new AppError(
@@ -94,25 +144,73 @@ async function updatePost(content, authorId, title, subtitle, slug) {
   }
 }
 
-async function getPostBySlug(slug) {
-  const post = await prisma.post.findUnique({
-    where: {
-      slug,
-      published: true,
-    },
-  });
+async function getOwnPostBySlug(slug, authorId) {
+  try {
+    const post = await prisma.post.findUnique({ where: { slug } });
 
-  if (!post) {
-    throw new AppError("Post not found", 404, POST_ERROR_CODES.POST_NOT_FOUND);
+    if (!post) {
+      throw new AppError(
+        "Post not found",
+        404,
+        POST_ERROR_CODES.POST_NOT_FOUND
+      );
+    }
+
+    if (post.authorId !== authorId) {
+      throw new AppError("Unauthorized", 403, POST_ERROR_CODES.UNAUTHORIZED);
+    }
+
+    return post;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error("[DB]: getOwnPostBySlug error", error);
+    throw new AppError(
+      "Failed to retrieve post",
+      500,
+      POST_ERROR_CODES.POST_RETRIEVAL_FAILED
+    );
   }
-
-  return post;
 }
 
-async function deletePost(slug) {
+async function getPostForView(slug, authorId) {
+  try {
+    const post = await prisma.post.findUnique({ where: { slug } });
+
+    if (!post) {
+      throw new AppError(
+        "Post not found",
+        404,
+        POST_ERROR_CODES.POST_NOT_FOUND
+      );
+    }
+
+    // Published posts are visible to everyone
+    if (post.status === PostStatus.PUBLISHED) {
+      return post;
+    }
+
+    // Draft/Unpublished: only the author may view them
+    if (authorId && post.authorId === authorId) {
+      return post;
+    }
+
+    // Don't reveal existence of non-public posts to non-authors
+    throw new AppError("Post not found", 404, POST_ERROR_CODES.POST_NOT_FOUND);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error("[DB]: getPostForView error", error);
+    throw new AppError(
+      "Failed to retrieve post",
+      500,
+      POST_ERROR_CODES.POST_RETRIEVAL_FAILED
+    );
+  }
+}
+
+async function deletePost(slug, authorId) {
   try {
     await prisma.post.delete({
-      where: { slug },
+      where: { slug, authorId },
     });
 
     return true;
@@ -134,4 +232,12 @@ async function deletePost(slug) {
   }
 }
 
-export { createPost, getPostBySlug, getPosts, updatePost, deletePost };
+export {
+  createPost,
+  getPosts,
+  updatePost,
+  deletePost,
+  updatePostStatus,
+  getOwnPostBySlug,
+  getPostForView,
+};

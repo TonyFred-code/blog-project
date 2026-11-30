@@ -17,8 +17,6 @@ The frontend client for the Blog application, built with React 19, Vite, Tailwin
 - **Navigation Feedback**: [NProgress](https://ricostacruz.com/nprogress/)
 - **Avatars**: [DiceBear](https://www.dicebear.com/) identicons
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
 ## Features Built
 
 ### 1. Authentication & Session Management
@@ -26,20 +24,22 @@ The React Compiler is not enabled on this template because of its impact on dev 
 - **User Authentication**: Login and registration views with real-time field validation and error banners.
 - **Route Guards**:
   - `ProtectedRoute`: Protects author-only routes (`/new`, `/post/:slug/edit`, `/post/:slug/manage`), redirecting unauthenticated visitors to login.
-  - `RestrictAuth`: Prevents logged-in users from accessing `/login` or `/register`.
-- **JWT & Token Refresh**: Axios interceptors automatically request new access tokens on 401s via `/api/token-refresh` without disrupting the user.
-- **Multi-Tab Sync**: Authentication events (login/logout/session expiry) synchronize instantly across all open browser tabs using the `BroadcastChannel` API.
+  - `RestrictAuth`: Prevents logged-in users from accessing `/login` or `/register`; honours a `redirectTo` query param to return users to their originally requested page after login.
+- **JWT & Token Refresh**: Axios interceptors automatically request new access tokens on 401s via `/api/token-refresh`. Refresh is skipped when no session user exists, avoiding spurious requests for unauthenticated visitors.
+- **Login Redirect Flow**: Route loader 401s redirect to `/login?redirectTo=<path>`. A `sessionStorage` flag triggers a contextual "Please log in to continue." toast. After login, the user is returned to the requested page.
+- **Multi-Tab Sync**: Authentication events (login/logout/session expiry) synchronize instantly across all open browser tabs via the `AuthChannel` class (wraps the `BroadcastChannel` API).
+- **Session Restore**: On first page load, `restoreSession()` calls `/token-refresh` once to rehydrate the in-memory token. Subsequent requests reuse the cached token without redundant refresh calls.
 
 ### 2. Post Browsing & Feed
 
 - **Cursor-Based Infinite Feed**: Home page (`/`) fetches posts with cursor pagination and automatically loads subsequent pages as the user scrolls.
-- **Optimistic State**: Responsive feed cards displaying titles, subtitles, reading time, and formatted publication dates.
 
 ### 3. Post Reading
 
 - **Markdown Rendering**: Posts render sanitized GitHub Flavored Markdown (tables, task lists, blockquotes, headings).
 - **Code Highlighting**: Multi-language code snippets highlighted with `lowlight` and custom styling.
 - **Author Actions**: If the viewer is the author, edit and manage shortcuts are displayed alongside the author avatar.
+- **Draft Visibility**: Authors can view their own draft and unpublished posts at the public post URL; non-authors receive a 404.
 
 ### 4. Post Creation & Editing
 
@@ -49,29 +49,29 @@ The React Compiler is not enabled on this template because of its impact on dev 
   - **Stage 3 (Preview)**: Side-by-side preview mode before submitting.
 - **Live Statistics**: Real-time word counter and character counter tracking limits against schema constraints.
 - **Lazy Loading**: Heavy editor modules are code-split and loaded on demand to keep initial bundle sizes lean.
+- **Unsaved Changes Warning**: Dialog prompt shown when navigating away from an in-progress form.
+- **Cancel Navigation**: Cancel button returns to the referring page when available, or falls back to a sensible default (`/` for create, `/:slug` for edit).
 
-### 5. Post Management
+### 5. Post Management & Status Workflow
 
 - **Management Hub (`/post/:slug/manage`)**:
-  - **Overview**: Post status, metadata, and quick links.
+  - **Overview**: Post status badge, metadata, and quick links.
   - **Analytics & Reports**: Dashboards for post performance and metrics.
   - **Settings & Safe Deletion**: Post deletion with a confirmation prompt (`sudo rm post <id>`) inside a shadcn alert dialog.
+- **Status Transitions**: Authors can toggle posts between `DRAFT`, `PUBLISHED`, and `UNPUBLISHED` states from the management page. Invalid transitions are rejected with a clear error message.
 
 ### 6. User Experience & Accessibility
 
 - **Error Handling**: Dedicated `ErrorPage` providing tailored states for 404 Not Found, 5xx / unreachable servers, and general errors with retry functionality.
 - **Top Loader**: Smooth progress bar indicator on asynchronous route transitions.
-- **Flash Notifications**: Session-backed flash toasts notifying users of events across redirects (e.g., unauthorized access or successful deletions).
+- **Flash Notifications**: Session-backed flash toasts notifying users of events across redirects (e.g., unauthorized access, successful deletions, login prompts).
 - **PWA & Theming**: Web App Manifest (`site.webmanifest`) and metadata aligned with the shadcn UI zinc/blue palette, complete with accessible logo alt attributes.
+- **Theme Switcher**: Dark mode, light mode, and system preference toggle using `next-themes`. Header toggle button with smooth icon transitions.
 
 ---
 
 ## Further Builds / Roadmap
 
-- [ ] **Post Drafts & Publishing**:
-  - Auto-saving draft posts and keeping them private until ready.
-  - One-click publish / unpublish toggle buttons in the post management screen.
-  - Visual status chips (`Draft` vs `Published`) in feeds and editor.
 - [ ] **Comments & Reactions**:
   - Threaded comment section beneath each published post.
   - Like button and emoji reactions with animated optimistic counters.
@@ -80,9 +80,7 @@ The React Compiler is not enabled on this template because of its impact on dev 
   - Centralized author dashboard listing all created posts with quick filters (all, published, drafts).
   - View counts, reading statistics, and engagement analytics.
   - User profile customization (display name, bio, avatar selection).
-- [ ] **Theme Switcher**:
-  - Dark mode, light mode, and system preference toggle using `next-themes`.
-  - Header toggle button with smooth icon transitions.
+- [ ] **Optimistic State**: Responsive feed cards displaying titles, subtitles, reading time, and formatted publication dates.
 
 ---
 
@@ -96,9 +94,12 @@ client/
 ├── src/
 │   ├── components/          # Shared components (Header, PostFeed, PostView, Editor, etc.)
 │   │   └── ui/              # shadcn/ui primitives (button, card, dialog, etc.)
+│   ├── constants/           # App-wide constants (authConstants, postConstants)
 │   ├── context/             # React context providers (AuthProvider)
-│   ├── hooks/               # Custom hooks (useAuth)
+│   ├── hooks/               # Custom hooks (useAuth, useMounted)
 │   ├── lib/                 # Utility functions, Axios client, error handlers, route helpers
+│   │                        # (axios.js, authChannel.js, authHelper.js, errorHelper.js,
+│   │                        #  loginHelper.js, registerHelper.js, postHelper.js, etc.)
 │   ├── pages/               # Route page components (Index, Post, CreatePost, EditPost, ManagePost, ErrorPage)
 │   ├── routes/              # React Router configuration
 │   ├── index.css            # Tailwind CSS v4 directives and shadcn theme variables

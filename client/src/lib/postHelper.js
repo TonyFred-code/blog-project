@@ -47,13 +47,14 @@ function validateContent(value, stats) {
   return [];
 }
 
-async function handleCreateNewPost({ content, title, subtitle }) {
+async function handleCreateNewPost({ content, title, subtitle, status }) {
   try {
     const response = await withMinDelay(
       api.post("/posts", {
         content,
         title,
         subtitle,
+        status,
       }),
       150
     );
@@ -72,7 +73,7 @@ async function createNewPostAction({ request }) {
   return handleCreateNewPost(data);
 }
 
-async function viewPostLoader({ params }) {
+async function viewPostLoader({ params, request }) {
   try {
     const response = await withMinDelay(api.get(`/posts/${params.slug}`));
     return response.data;
@@ -89,11 +90,11 @@ async function viewPostLoader({ params }) {
       );
     }
 
-    throwLoaderError(error);
+    throwLoaderError(error, request);
   }
 }
 
-async function editPostLoader({ params }) {
+async function editPostLoader({ params, request }) {
   try {
     const response = await api.get(`/posts/${params.slug}/edit`);
 
@@ -113,17 +114,18 @@ async function editPostLoader({ params }) {
       throw redirect(`/post/${params.slug}`);
     }
 
-    throwLoaderError(error);
+    throwLoaderError(error, request);
   }
 }
 
-async function handleEditPost({ content, title, subtitle, slug }) {
+async function handleEditPost({ content, title, subtitle, slug, status }) {
   try {
     const response = await withMinDelay(
       api.patch(`/posts/${slug}`, {
         content,
         title,
         subtitle,
+        status,
       }),
       150
     );
@@ -142,7 +144,7 @@ async function editPostAction({ request, params }) {
   return handleEditPost({ ...data, slug: params.slug });
 }
 
-async function managePostLoader({ params }) {
+async function managePostLoader({ params, request }) {
   try {
     const response = await api.get(`/posts/${params.slug}/manage`);
 
@@ -162,7 +164,7 @@ async function managePostLoader({ params }) {
       throw redirect(`/post/${params.slug}`);
     }
 
-    throwLoaderError(error);
+    throwLoaderError(error, request);
   }
 }
 
@@ -214,10 +216,29 @@ async function handleDeleteAction({ params }) {
   }
 }
 
+async function handlePatchAction(slug, status) {
+  try {
+    const response = await withMinDelay(
+      api.patch(`/posts/${slug}/status`, {
+        status,
+      }),
+      150
+    );
+
+    return response.data;
+  } catch (error) {
+    return normalizeApiError(error);
+  }
+}
+
 async function managePostAction({ params, request }) {
   switch (request.method) {
     case "DELETE":
       return await handleDeleteAction({ params });
+    case "PATCH": {
+      const { status } = Object.fromEntries(await request.formData());
+      return await handlePatchAction(params.slug, status);
+    }
     default:
       sessionStorage.setItem(
         "flash_manage_post_error_toast",

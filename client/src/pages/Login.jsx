@@ -1,3 +1,4 @@
+import PageTitle from "@/components/PageTitle";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -14,7 +15,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import useAuth from "@/hooks/useAuth";
 import { Loader, AlertCircle, EyeOff, Eye } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -33,7 +33,6 @@ export default function Login() {
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirectTo");
   const actionData = useActionData();
-  const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [inputModified, setInputModified] = useState({
     email: false,
@@ -89,16 +88,13 @@ export default function Login() {
   }
 
   useEffect(() => {
-    if (!actionData) return;
+    const fromProtected =
+      location.state?.fromProtected ??
+      !!sessionStorage.getItem("fromProtected");
 
-    if (actionData.token && actionData.user) {
-      login(actionData.user, actionData.token);
-    }
-  }, [actionData, login]);
-
-  useEffect(() => {
-    if (redirectTo && location.state?.fromProtected) {
+    if (redirectTo && fromProtected) {
       toast.info("Please log in to continue.", { id: "toast_login" });
+      sessionStorage.removeItem("fromProtected");
     }
 
     return () => toast.dismiss("toast_login");
@@ -106,10 +102,10 @@ export default function Login() {
 
   return (
     <>
-      <title>Login | Blog App</title>
-      <main className="min-h-screen bg-linear-to-br from-background via-primary/5 to-background flex items-center justify-center p-4">
+      <PageTitle title={"Login"} />
+      <main className="min-h-screen bg-linear-to-br from-background via-primary/10 to-background flex items-center justify-center p-4">
         <div className="w-full max-w-md">
-          <div className="bg-white rounded-2xl shadow-2xl p-8 space-y-8">
+          <div className="bg-background/10 rounded-2xl shadow-2xl p-8 space-y-8">
             <header className="text-center space-y-4">
               <h1 className="text-3xl font-bold">Welcome Back</h1>
               <p className="text-muted-foreground">
