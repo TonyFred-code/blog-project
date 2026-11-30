@@ -14,35 +14,30 @@ import {
 } from "../validator/post.validator.js";
 import { handleValidationError } from "../validator/validationHandler.js";
 import { jwtStrategyAuth, optionalJwtAuth } from "../middleware/authGuards.js";
-import { postOwnershipGuard } from "../middleware/postGuards.js";
+import { postReadGuard, postMutationGuard } from "../middleware/postGuards.js";
 
 const postRouter = Router();
 
 postRouter.get("/", getPosts);
-postRouter.get(
-  "/:slug/manage",
-  jwtStrategyAuth,
-  postOwnershipGuard,
-  getOwnPost
-);
+postRouter.get("/:slug/manage", jwtStrategyAuth, postReadGuard, getOwnPost);
 postRouter.patch(
   "/:slug/status",
   jwtStrategyAuth,
   postStatusValidationRules,
   handleValidationError,
-  postOwnershipGuard,
+  postMutationGuard,
   updatePostStatus
 );
-postRouter.get("/:slug/edit", jwtStrategyAuth, postOwnershipGuard, getOwnPost);
+postRouter.get("/:slug/edit", jwtStrategyAuth, postReadGuard, getOwnPost);
 postRouter.patch(
   "/:slug",
   jwtStrategyAuth,
-  postOwnershipGuard,
+  postMutationGuard,
   postValidationRules,
   handleValidationError,
   updatePost
 );
-postRouter.delete("/:slug", jwtStrategyAuth, postOwnershipGuard, deletePost);
+postRouter.delete("/:slug", jwtStrategyAuth, postMutationGuard, deletePost);
 postRouter.get("/:slug", optionalJwtAuth, viewPost);
 postRouter.post(
   "/",

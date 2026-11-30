@@ -25,7 +25,8 @@ function handleGuardError(error, res) {
   });
 }
 
-async function postOwnershipGuard(req, res, next) {
+// For read operations: GET /:slug/manage, GET /:slug/edit
+async function postReadGuard(req, res, next) {
   const { slug } = req.params;
   const { id: userId } = req.user;
 
@@ -36,4 +37,18 @@ async function postOwnershipGuard(req, res, next) {
     return handleGuardError(error, res);
   }
 }
-export { postOwnershipGuard };
+
+// For mutation operations: PATCH /:slug/status, PATCH /:slug, DELETE /:slug
+async function postMutationGuard(req, res, next) {
+  const { slug } = req.params;
+  const { id: userId } = req.user;
+
+  try {
+    req.post = await getOwnPostBySlug(slug, userId);
+    return next();
+  } catch (error) {
+    return handleGuardError(error, res);
+  }
+}
+
+export { postReadGuard, postMutationGuard };
