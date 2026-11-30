@@ -2,12 +2,16 @@ import axios from "axios";
 
 let inMemoryToken = null;
 let sessionUser = null;
-let isSessionRestored = false;
+let isSessionInitialized = false;
 let sessionRestorePromise = null;
 let onAuthChange = null;
 let refreshPromise = null;
 
 const NO_AUTH_PATHS = ["/login", "/logout", "/register", "/token-refresh"];
+
+function hasSession() {
+  return sessionUser !== null;
+}
 
 function shouldAddAuth(url = "") {
   return !NO_AUTH_PATHS.includes(url.split("?")[0]);
@@ -20,14 +24,14 @@ function setAuthChangeHandler(handler) {
 function setAuthSession(user, token) {
   sessionUser = user;
   inMemoryToken = token;
-  isSessionRestored = true;
+  isSessionInitialized = true;
   onAuthChange?.(user);
 }
 
 function clearAuthSession() {
   sessionUser = null;
   inMemoryToken = null;
-  isSessionRestored = false;
+  onAuthChange?.(null);
 }
 
 const api = axios.create({
@@ -40,7 +44,7 @@ const api = axios.create({
 });
 
 function restoreSession() {
-  if (isSessionRestored) {
+  if (isSessionInitialized) {
     return Promise.resolve({ user: sessionUser, token: inMemoryToken });
   }
 
@@ -62,7 +66,7 @@ function restoreSession() {
     })
     .finally(() => {
       sessionRestorePromise = null;
-      isSessionRestored = true;
+      isSessionInitialized = true;
     });
 
   return sessionRestorePromise;
@@ -73,11 +77,13 @@ api.interceptors.request.use(async (config) => {
   const path = config.url ? config.url.split("?")[0] : "";
 
   if (shouldAddAuth(path)) {
-    await restoreSession();
-  }
+    if (!isSessionInitialized) {
+      await restoreSession();
+    }
 
-  if (inMemoryToken && shouldAddAuth(path)) {
-    config.headers.Authorization = `Bearer ${inMemoryToken}`;
+    if (inMemoryToken) {
+      config.headers.Authorization = `Bearer ${inMemoryToken}`;
+    }
   }
 
   return config;
@@ -125,7 +131,8 @@ api.interceptors.response.use(
       error.response?.status !== 401 ||
       !originalRequest ||
       originalRequest._retry ||
-      !shouldAddAuth(originalRequest.url)
+      !shouldAddAuth(originalRequest.url) ||
+      !hasSession()
     ) {
       return Promise.reject(error);
     }
@@ -140,7 +147,6 @@ api.interceptors.response.use(
     } catch (refreshError) {
       if (refreshError.response?.status === 401) {
         clearAuthSession();
-        onAuthChange?.(null);
       }
 
       return Promise.reject(refreshError);
@@ -150,7 +156,6 @@ api.interceptors.response.use(
 
 export default api;
 export {
-  refreshAccessToken,
   setAuthChangeHandler,
   setAuthSession,
   clearAuthSession,
