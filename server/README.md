@@ -1,6 +1,6 @@
 # Blog Project Server
 
-The backend REST API server for the Blog application, built with Node.js, Express, PostgreSQL, and Prisma ORM. It provides secure user authentication, token rotation, post CRUD operations, input validation, and ownership authorization.
+The backend REST API server for the Blog application, built with Node.js, Express, PostgreSQL, and Prisma ORM. It provides secure user authentication, token rotation, post CRUD operations with draft/publish workflow, input validation, and ownership authorization.
 
 ---
 
@@ -33,28 +33,40 @@ The backend REST API server for the Blog application, built with Node.js, Expres
 - **CSRF Mitigation**: Enforces custom header validation (`X-Requested-With`) across all state-changing API endpoints.
 - **Client IP Logging**: Middleware for logging client IP addresses safely across reverse proxies.
 
-### 2. Post Management & CRUD
+### 2. Post Management, CRUD & Status Workflow
 
 - **Cursor Pagination (`GET /api/posts`)**: Returns a paginated list of published posts sorted by creation date with `nextCursor` for infinite scroll feeds.
-- **Public Post View (`GET /api/posts/:slug`)**: Fetches single post by slug, returning sanitized author details (excluding sensitive credentials).
-- **Post Creation (`POST /api/posts`)**: Authenticated endpoint that generates URL-safe slugs with collision resistance and enforces validation limits on title, subtitle, and markdown content.
-- **Author Guarded Retrieval (`GET /api/posts/:slug/edit` & `GET /api/posts/:slug/manage`)**: Protected endpoints verified by `postOwnershipGuard` ensuring only the post author can view management/edit data.
-- **Post Updates (`PATCH /api/posts/:slug`)**: Allows authors to update post title, subtitle, and content, recalculating slugs if the title changed.
-- **Post Deletion (`DELETE /api/posts/:slug`)**: Author-guarded endpoint for permanently deleting posts.
+- **Post Visibility (`GET /api/posts/:slug`)**: Returns a post based on caller identity:
+  - `PUBLISHED` posts are returned to any caller (authenticated or not).
+  - `DRAFT` / `UNPUBLISHED` posts are returned only to the author; all other callers receive a 404 (post existence is not leaked).
+- **Post Creation (`POST /api/posts`)**: Authenticated endpoint that generates URL-safe slugs with collision resistance and enforces validation limits on title, subtitle, and markdown content. Returns 409 on slug/title collision.
+- **Author-Guarded Retrieval**:
+  - `GET /api/posts/:slug/edit` and `GET /api/posts/:slug/manage` are protected by `postReadGuard`.
+- **Post Updates (`PATCH /api/posts/:slug`)**: Protected by `postMutationGuard`. Allows authors to update post title, subtitle, content, and status.
+- **Post Status Update (`PATCH /api/posts/:slug/status`)**: Protected by `postMutationGuard`. Transitions a post between `DRAFT`, `PUBLISHED`, and `UNPUBLISHED` with server-enforced transition validation.
+- **Post Deletion (`DELETE /api/posts/:slug`)**: Protected by `postMutationGuard`. Permanently deletes the post.
 
-### 3. Monitoring & Resilience
+### 3. Post Guard Middleware
+
+Two semantic middleware functions replace the former single `postOwnershipGuard`:
+
+| Middleware          | Purpose                                                            | Routes                                                 |
+| ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
+| `postReadGuard`     | Verifies ownership for read-only author views; preloads `req.post` | `GET /:slug/edit`, `GET /:slug/manage`                 |
+| `postMutationGuard` | Verifies ownership before any write operation; preloads `req.post` | `PATCH /:slug`, `PATCH /:slug/status`, `DELETE /:slug` |
+
+Both return 404 for missing posts and 403 for ownership violations. Unexpected DB errors are caught and logged.
+
+### 4. Monitoring & Resilience
 
 - **Health Check (`GET /api/health-check`)**: Status endpoint verifying API uptime and server readiness.
 - **Centralized Error Handling**: Express error-handling middleware that catches operational failures and shields stack traces in production.
+- **Prisma Error Coverage**: Controllers handle `PrismaClientKnownRequestError` (P2002 unique violation, P2025 record not found) and `PrismaClientValidationError` with appropriate HTTP status codes.
 
 ---
 
 ## Further Builds / Roadmap
 
-- [ ] **Post Drafts & Publishing State**:
-  - Expose API endpoints to toggle a post between `published: true` and `published: false` (draft).
-  - Add author-only endpoint `GET /api/posts/drafts` to list personal draft posts.
-  - Support auto-saving drafts during editing sessions.
 - [ ] **Comments & Reactions**:
   - Add `Comment` model to Prisma schema (relation to `Post` and `User`).
   - Create `POST /api/posts/:slug/comments`, `GET /api/posts/:slug/comments`, and `DELETE /api/comments/:id`.
@@ -62,9 +74,8 @@ The backend REST API server for the Blog application, built with Node.js, Expres
 - [ ] **User Dashboard & Analytics**:
   - Dedicated author dashboard endpoints (e.g., `GET /api/user/dashboard`) aggregating total views, post counts, and publication history.
   - Analytics data tracking per post.
-- [ ] **User Profile & Theme Preferences**:
+- [ ] **User Profile:
   - Author profile endpoints (`GET /api/user/profile`, `PATCH /api/user/profile`) for updating pen names and bios.
-  - Store user theme preferences (light, dark, system) in user settings for cross-device persistence.
 
 ---
 
@@ -74,7 +85,7 @@ The application uses PostgreSQL with the following core models:
 
 - **`User`**: Author accounts (`id`, `email`, `password`, `createdAt`, `updatedAt`).
 - **`RefreshToken`**: Session management (`id`, `tokenHash`, `familyId`, `isRevoked`, `userId`, `graceExpiresAt`, `expiresAt`).
-- **`Post`**: Blog posts (`id`, `title`, `subtitle`, `slug`, `content`, `published`, `authorId`, `createdAt`, `updatedAt`).
+- **`Post`**: Blog posts (`id`, `title`, `subtitle`, `slug`, `content`, `status`, `authorId`, `createdAt`, `updatedAt`). `status` is a Prisma enum: `DRAFT | PUBLISHED | UNPUBLISHED`.
 
 ---
 
@@ -97,15 +108,16 @@ The application uses PostgreSQL with the following core models:
 
 ### Posts
 
-| Method   | Endpoint                  | Access        | Description                                  |
-| -------- | ------------------------- | ------------- | -------------------------------------------- |
-| `GET`    | `/api/posts`              | Public        | Get cursor-paginated list of published posts |
-| `POST`   | `/api/posts`              | Authenticated | Create a new post                            |
-| `GET`    | `/api/posts/:slug`        | Public        | View a published post by slug                |
-| `GET`    | `/api/posts/:slug/edit`   | Author Only   | Get post data for editing                    |
-| `GET`    | `/api/posts/:slug/manage` | Author Only   | Get post data for management dashboard       |
-| `PATCH`  | `/api/posts/:slug`        | Author Only   | Update post title, subtitle, or content      |
-| `DELETE` | `/api/posts/:slug`        | Author Only   | Delete a post                                |
+| Method   | Endpoint                  | Access        | Description                                                           |
+| -------- | ------------------------- | ------------- | --------------------------------------------------------------------- |
+| `GET`    | `/api/posts`              | Public        | Get cursor-paginated list of published posts                          |
+| `POST`   | `/api/posts`              | Authenticated | Create a new post (`DRAFT` or `PUBLISHED`)                            |
+| `GET`    | `/api/posts/:slug`        | Public / Auth | View post — public if published; author-only if draft/unpublished     |
+| `GET`    | `/api/posts/:slug/edit`   | Author Only   | Get post data for editing (`postReadGuard`)                           |
+| `GET`    | `/api/posts/:slug/manage` | Author Only   | Get post data for management dashboard (`postReadGuard`)              |
+| `PATCH`  | `/api/posts/:slug`        | Author Only   | Update post title, subtitle, content, or status (`postMutationGuard`) |
+| `PATCH`  | `/api/posts/:slug/status` | Author Only   | Transition post status (`postMutationGuard`)                          |
+| `DELETE` | `/api/posts/:slug`        | Author Only   | Delete a post (`postMutationGuard`)                                   |
 
 ---
 
@@ -114,10 +126,12 @@ The application uses PostgreSQL with the following core models:
 ```text
 server/
 ├── config/                  # Passport strategies and environment loader
+├── constants/               # Shared error codes (errorCodes.js)
 ├── controller/              # Route controllers (post, auth, health check)
 ├── db/                      # Prisma client instance and database query modules
 │   └── scripts/             # Database seed scripts
-├── middleware/              # Auth guards, ownership guards, CSRF check, IP logging
+├── lib/                     # Shared utilities (errorUtils, postUtils)
+├── middleware/              # Auth guards (authGuards.js), post guards (postGuards.js), CSRF, IP logging
 ├── prisma/                  # Prisma schema and migrations
 ├── routes/                  # Express route definitions
 ├── validator/               # Express-validator validation rules and handlers
