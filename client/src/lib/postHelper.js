@@ -73,7 +73,7 @@ async function createNewPostAction({ request }) {
   return handleCreateNewPost(data);
 }
 
-async function viewPostLoader({ params }) {
+async function viewPostLoader({ params, request }) {
   try {
     const response = await withMinDelay(api.get(`/posts/${params.slug}`));
     return response.data;
@@ -90,11 +90,11 @@ async function viewPostLoader({ params }) {
       );
     }
 
-    throwLoaderError(error);
+    throwLoaderError(error, request);
   }
 }
 
-async function editPostLoader({ params }) {
+async function editPostLoader({ params, request }) {
   try {
     const response = await api.get(`/posts/${params.slug}/edit`);
 
@@ -114,7 +114,7 @@ async function editPostLoader({ params }) {
       throw redirect(`/post/${params.slug}`);
     }
 
-    throwLoaderError(error);
+    throwLoaderError(error, request);
   }
 }
 
@@ -144,7 +144,7 @@ async function editPostAction({ request, params }) {
   return handleEditPost({ ...data, slug: params.slug });
 }
 
-async function managePostLoader({ params }) {
+async function managePostLoader({ params, request }) {
   try {
     const response = await api.get(`/posts/${params.slug}/manage`);
 
@@ -164,7 +164,7 @@ async function managePostLoader({ params }) {
       throw redirect(`/post/${params.slug}`);
     }
 
-    throwLoaderError(error);
+    throwLoaderError(error, request);
   }
 }
 

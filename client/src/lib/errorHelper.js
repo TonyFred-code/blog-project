@@ -1,4 +1,5 @@
 import { AxiosError } from "axios";
+import { redirect } from "react-router-dom";
 
 function normalizeApiError(err) {
   if (err?.isNetworkError) {
@@ -27,7 +28,7 @@ function normalizeApiError(err) {
   };
 }
 
-function throwLoaderError(err) {
+function throwLoaderError(err, request = null) {
   if (err instanceof Response) {
     throw err;
   }
@@ -42,6 +43,19 @@ function throwLoaderError(err) {
   }
 
   const status = err.response?.status || err.status || 500;
+
+  if (status === 401) {
+    if (request) {
+      sessionStorage.setItem("fromProtected", true);
+      const url = new URL(request.url);
+      const currentPath = encodeURIComponent(url.pathname + url.search);
+
+      throw redirect(`/login?redirectTo=${currentPath}`);
+    }
+
+    throw redirect("/login");
+  }
+
   const rawMessage = err.response?.data?.message;
   const message =
     typeof rawMessage === "string"

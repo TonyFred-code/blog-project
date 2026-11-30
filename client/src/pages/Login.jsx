@@ -88,8 +88,13 @@ export default function Login() {
   }
 
   useEffect(() => {
-    if (redirectTo && location.state?.fromProtected) {
+    const fromProtected =
+      location.state?.fromProtected ??
+      !!sessionStorage.getItem("fromProtected");
+
+    if (redirectTo && fromProtected) {
       toast.info("Please log in to continue.", { id: "toast_login" });
+      sessionStorage.removeItem("fromProtected");
     }
 
     return () => toast.dismiss("toast_login");
